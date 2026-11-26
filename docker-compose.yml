@@ -2,6 +2,7 @@ services:
   frontend:
     build: .
     container_name: itc-website-frontend
+    user: "1000:1000"
     restart: unless-stopped
     env_file:
       - .env
@@ -12,6 +13,7 @@ services:
       - ./public:/app/public
       - ./prisma:/app/prisma
       - ./next.config.ts:/app/next.config.ts
+      - ./node_modules/.prisma:/app/node_modules/.prisma
     networks:
       ts-network:
         aliases:

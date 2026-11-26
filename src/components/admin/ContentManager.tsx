@@ -14,6 +14,9 @@ import {
   PhoneCall,
   Upload,
   ExternalLink,
+  Eye,
+  RotateCcw,
+  Loader2,
 } from "lucide-react";
 
 export interface CompanyInfo {
@@ -107,6 +110,7 @@ export default function ContentManager({
   initialAiKnowledge,
   initialPosts,
   initialPortals = [],
+  initialDraftSections = [],
 }: {
   initialCompanyInfo: CompanyInfo;
   initialServices: ServiceItem[];
@@ -115,6 +119,7 @@ export default function ContentManager({
   initialAiKnowledge: AiKnowledgeItem[];
   initialPosts: PostScopeItem[];
   initialPortals?: PortalItem[];
+  initialDraftSections?: string[];
 }) {
   const [tab, setTab] = useState<"GENERAL" | "BANNERS" | "SERVICES" | "CONTACTS" | "PORTALS" | "AI_SCOPE">("GENERAL");
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo>(initialCompanyInfo);
@@ -124,6 +129,8 @@ export default function ContentManager({
   const [aiItems, setAiItems] = useState<AiKnowledgeItem[]>(initialAiKnowledge);
   const [posts, setPosts] = useState<PostScopeItem[]>(initialPosts);
   const [portals, setPortals] = useState<PortalItem[]>(initialPortals);
+  const [draftSections, setDraftSections] = useState<string[]>(initialDraftSections);
+  const [publishingDraft, setPublishingDraft] = useState(false);
 
   // Form thêm mới Portal
   const [showAddPortal, setShowAddPortal] = useState(false);
@@ -197,124 +204,158 @@ export default function ContentManager({
     }
   };
 
+  const saveSectionDraft = async (section: string, payload: unknown, successMsg: string) => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ section, payload }),
+      });
+      if (res.ok) {
+        setDraftSections((prev) => (prev.includes(section) ? prev : [...prev, section]));
+        notify(successMsg);
+      } else {
+        alert("Không thể lưu bản nháp.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleOpenRealPreview = async () => {
+    await fetch("/api/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: true }),
+    });
+    window.open("/", "_blank");
+  };
+
+  const handlePublishDrafts = async () => {
+    if (!confirm("Bạn có chắc muốn xuất bản chính thức toàn bộ thay đổi ra Website cho khách hàng thấy?")) return;
+    setPublishingDraft(true);
+    try {
+      const res = await fetch("/api/draft/publish", { method: "POST" });
+      if (res.ok) {
+        setDraftSections([]);
+        notify("Đã xuất bản chính thức toàn bộ nội dung ra Website!");
+      } else {
+        alert("Xuất bản thất bại.");
+      }
+    } finally {
+      setPublishingDraft(false);
+    }
+  };
+
+  const handleDiscardDrafts = async () => {
+    if (!confirm("Hủy toàn bộ bản nháp chưa xuất bản và khôi phục về dữ liệu đang chạy trên web?")) return;
+    setPublishingDraft(true);
+    try {
+      const res = await fetch("/api/draft", { method: "DELETE" });
+      if (res.ok) {
+        window.location.reload();
+      }
+    } finally {
+      setPublishingDraft(false);
+    }
+  };
+
   const saveCompanyInfo = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    const res = await fetch("/api/content", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "company_info", payload: companyInfo }),
-    });
-    setSaving(false);
-    if (res.ok) notify("Đã lưu thông tin chung & cấu hình liên kết!");
+    await saveSectionDraft(
+      "company_info",
+      companyInfo,
+      "Đã lưu Thông tin chung vào Bản nháp (bấm Xem trước hoặc Xuất bản để lên web)!"
+    );
   };
 
   const handleCreateBanner = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    const res = await fetch("/api/content", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "banner", payload: newBanner }),
+    const created: BannerItem = {
+      id: `draft-${Date.now()}`,
+      titleVi: newBanner.titleVi,
+      titleEn: newBanner.titleEn || newBanner.titleVi,
+      subTitleVi: newBanner.subTitleVi || null,
+      subTitleEn: newBanner.subTitleEn || null,
+      imageUrl: newBanner.imageUrl,
+      linkUrl: newBanner.linkUrl || null,
+      orderNumber: newBanner.orderNumber || banners.length + 1,
+      isActive: newBanner.isActive,
+    };
+    const nextBanners = [...banners, created];
+    setBanners(nextBanners);
+    setShowAddBanner(false);
+    setNewBanner({
+      titleVi: "",
+      titleEn: "",
+      subTitleVi: "",
+      subTitleEn: "",
+      imageUrl: "/images/itc/cang.jpg",
+      linkUrl: "",
+      orderNumber: nextBanners.length + 1,
+      isActive: true,
     });
-    setSaving(false);
-    if (res.ok) {
-      const data = await res.json();
-      setBanners((prev) => [...prev, data.data]);
-      setShowAddBanner(false);
-      setNewBanner({
-        titleVi: "",
-        titleEn: "",
-        subTitleVi: "",
-        subTitleEn: "",
-        imageUrl: "/images/itc/cang.jpg",
-        linkUrl: "",
-        orderNumber: banners.length + 1,
-        isActive: true,
-      });
-      notify("Đã thêm banner mới thành công!");
-    }
+    await saveSectionDraft("banners", nextBanners, "Đã thêm Banner vào Bản nháp!");
   };
 
   const saveBanner = async (banner: BannerItem) => {
-    setSaving(true);
-    const res = await fetch("/api/content", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "banner", id: banner.id, payload: banner }),
-    });
-    setSaving(false);
-    if (res.ok) notify("Đã cập nhật Banner!");
+    const nextBanners = banners.map((b) => (b.id === banner.id ? banner : b));
+    setBanners(nextBanners);
+    await saveSectionDraft("banners", nextBanners, "Đã lưu Banner vào Bản nháp!");
   };
 
   const deleteBanner = async (id: string) => {
-    if (!confirm("Bạn có chắc muốn xóa banner này?")) return;
-    setSaving(true);
-    const res = await fetch(`/api/content?target=banner&id=${id}`, { method: "DELETE" });
-    setSaving(false);
-    if (res.ok) {
-      setBanners((prev) => prev.filter((b) => b.id !== id));
-      notify("Đã xóa banner!");
-    }
+    if (!confirm("Bạn có chắc muốn xóa banner này khỏi bản nháp?")) return;
+    const nextBanners = banners.filter((b) => b.id !== id);
+    setBanners(nextBanners);
+    await saveSectionDraft("banners", nextBanners, "Đã cập nhật xóa Banner trong Bản nháp!");
   };
 
   const saveService = async (svc: ServiceItem) => {
-    setSaving(true);
-    const res = await fetch("/api/content", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "service", id: svc.id, payload: svc }),
-    });
-    setSaving(false);
-    if (res.ok) notify("Đã lưu cập nhật dịch vụ!");
+    const nextServices = services.map((s) => (s.id === svc.id ? svc : s));
+    setServices(nextServices);
+    await saveSectionDraft("services", nextServices, "Đã lưu cập nhật Dịch vụ vào Bản nháp!");
   };
 
   const handleCreateContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    const res = await fetch("/api/content", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "department_contact", payload: newContact }),
+    const created: DepartmentContactItem = {
+      id: `draft-${Date.now()}`,
+      company: newContact.company,
+      departmentVi: newContact.departmentVi,
+      departmentEn: newContact.departmentEn || newContact.departmentVi,
+      phone: newContact.phone,
+      email: newContact.email,
+      location: newContact.location || null,
+      orderNumber: newContact.orderNumber || contacts.length + 1,
+    };
+    const nextContacts = [...contacts, created];
+    setContacts(nextContacts);
+    setShowAddContact(false);
+    setNewContact({
+      company: "SP_ITC",
+      departmentVi: "",
+      departmentEn: "",
+      phone: "",
+      email: "",
+      location: "Tòa nhà điều hành Cảng SP-ITC",
+      orderNumber: nextContacts.length + 1,
     });
-    setSaving(false);
-    if (res.ok) {
-      const data = await res.json();
-      setContacts((prev) => [...prev, data.data]);
-      setShowAddContact(false);
-      setNewContact({
-        company: "SP_ITC",
-        departmentVi: "",
-        departmentEn: "",
-        phone: "",
-        email: "",
-        location: "Tòa nhà điều hành Cảng SP-ITC",
-        orderNumber: contacts.length + 1,
-      });
-      notify("Đã thêm phòng ban mới vào danh bạ!");
-    }
+    await saveSectionDraft("contacts", nextContacts, "Đã thêm phòng ban vào Bản nháp!");
   };
 
   const saveContact = async (c: DepartmentContactItem) => {
-    setSaving(true);
-    const res = await fetch("/api/content", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: "department_contact", id: c.id, payload: c }),
-    });
-    setSaving(false);
-    if (res.ok) notify("Đã lưu cập nhật danh bạ phòng ban!");
+    const nextContacts = contacts.map((item) => (item.id === c.id ? c : item));
+    setContacts(nextContacts);
+    await saveSectionDraft("contacts", nextContacts, "Đã lưu Danh bạ phòng ban vào Bản nháp!");
   };
 
   const deleteContact = async (id: string) => {
-    if (!confirm("Bạn có chắc muốn xóa phòng ban này khỏi danh bạ?")) return;
-    setSaving(true);
-    const res = await fetch(`/api/content?target=department_contact&id=${id}`, { method: "DELETE" });
-    setSaving(false);
-    if (res.ok) {
-      setContacts((prev) => prev.filter((c) => c.id !== id));
-      notify("Đã xóa phòng ban khỏi danh bạ!");
-    }
+    if (!confirm("Bạn có chắc muốn xóa phòng ban này khỏi bản nháp?")) return;
+    const nextContacts = contacts.filter((c) => c.id !== id);
+    setContacts(nextContacts);
+    await saveSectionDraft("contacts", nextContacts, "Đã cập nhật xóa phòng ban trong Bản nháp!");
   };
 
   const addAiKnowledge = async (e: React.FormEvent) => {
@@ -380,62 +421,56 @@ export default function ContentManager({
   const addPortal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPortal.nameVi || !newPortal.url) return;
-    setSaving(true);
-    try {
-      const res = await fetch("/api/portals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...newPortal, orderNumber: portals.length + 1 }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setPortals((prev) => [...prev, data.data]);
-        setShowAddPortal(false);
-        setNewPortal({
-          nameVi: "",
-          nameEn: "",
-          descriptionVi: "",
-          descriptionEn: "",
-          url: "",
-          icon: "Monitor",
-          category: "EPORT",
-          orderNumber: 0,
-          isActive: true,
-          isFeatured: true,
-        });
-        notify("Đã thêm cổng dịch vụ mới thành công!");
-      }
-    } finally {
-      setSaving(false);
-    }
+    const created: PortalItem = {
+      id: `draft-${Date.now()}`,
+      nameVi: newPortal.nameVi,
+      nameEn: newPortal.nameEn || newPortal.nameVi,
+      descriptionVi: newPortal.descriptionVi || null,
+      descriptionEn: newPortal.descriptionEn || null,
+      url: newPortal.url,
+      icon: newPortal.icon,
+      category: newPortal.category,
+      orderNumber: portals.length + 1,
+      isActive: newPortal.isActive,
+      isFeatured: newPortal.isFeatured,
+    };
+    const nextPortals = [...portals, created];
+    setPortals(nextPortals);
+    setShowAddPortal(false);
+    setNewPortal({
+      nameVi: "",
+      nameEn: "",
+      descriptionVi: "",
+      descriptionEn: "",
+      url: "",
+      icon: "Monitor",
+      category: "EPORT",
+      orderNumber: 0,
+      isActive: true,
+      isFeatured: true,
+    });
+    await saveSectionDraft("portals", nextPortals, "Đã thêm Cổng dịch vụ vào Bản nháp!");
   };
 
   const savePortal = async (p: PortalItem) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/portals/${p.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
-      });
-      if (res.ok) notify("Đã lưu cập nhật cổng dịch vụ!");
-    } finally {
-      setSaving(false);
-    }
+    const nextPortals = portals.map((item) => (item.id === p.id ? p : item));
+    setPortals(nextPortals);
+    await saveSectionDraft("portals", nextPortals, "Đã lưu Cổng dịch vụ vào Bản nháp!");
   };
 
   const deletePortal = async (id: string) => {
-    if (!confirm("Bạn có chắc muốn xóa cổng dịch vụ này?")) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/portals/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setPortals((prev) => prev.filter((p) => p.id !== id));
-        notify("Đã xóa cổng dịch vụ!");
-      }
-    } finally {
-      setSaving(false);
-    }
+    if (!confirm("Bạn có chắc muốn xóa cổng dịch vụ này khỏi bản nháp?")) return;
+    const nextPortals = portals.filter((p) => p.id !== id);
+    setPortals(nextPortals);
+    await saveSectionDraft("portals", nextPortals, "Đã cập nhật xóa Cổng dịch vụ trong Bản nháp!");
+  };
+
+  const SECTION_LABELS: Record<string, string> = {
+    company_info: "Thông tin chung",
+    banners: "Banners",
+    services: "Dịch vụ",
+    contacts: "Danh bạ",
+    portals: "Portals",
   };
 
   return (
@@ -446,7 +481,7 @@ export default function ContentManager({
             Quản trị Nội dung Web &amp; Dữ liệu Cảng
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Chỉnh sửa thông tin doanh nghiệp, banner, dịch vụ, danh bạ phòng ban và kiểm soát phạm vi trả lời của AI.
+            Mọi thay đổi sẽ được lưu vào Bản nháp để bạn xem trước trên Web thật trước khi Xuất bản chính thức (Commit).
           </p>
         </div>
 
@@ -456,6 +491,91 @@ export default function ContentManager({
             <span>{toast}</span>
           </div>
         )}
+      </div>
+
+      {/* Draft Status & Real-Site Preview Bar */}
+      <div
+        className={`rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-4 transition-all ${
+          draftSections.length > 0
+            ? "bg-amber-50 border-amber-300 shadow-sm"
+            : "bg-white border-slate-200 shadow-xs"
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              draftSections.length > 0
+                ? "bg-amber-500 text-white"
+                : "bg-slate-100 text-slate-500"
+            }`}
+          >
+            <Eye className="w-5 h-5" />
+          </div>
+          <div>
+            {draftSections.length > 0 ? (
+              <>
+                <div className="text-sm font-black text-amber-950">
+                  Có {draftSections.length} phân khu đang ở Bản nháp (chưa hiển thị cho khách hàng)
+                </div>
+                <div className="text-xs text-amber-800 mt-0.5">
+                  Đang chờ duyệt:{" "}
+                  <strong>
+                    {draftSections.map((s) => SECTION_LABELS[s] || s).join(", ")}
+                  </strong>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-sm font-bold text-slate-800">
+                  Website đang đồng bộ với bản chính thức (Live)
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  Sau khi bấm Lưu ở từng mục, bạn có thể Xem trước trên Web thật rồi bấm Xuất bản chính thức.
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+          <button
+            type="button"
+            onClick={handleOpenRealPreview}
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Eye className="w-4 h-4" />
+            <span>Xem trước trên Web thật</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+
+          {draftSections.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handlePublishDrafts}
+                disabled={publishingDraft}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                {publishingDraft ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+                <span>Xuất bản chính thức (Commit)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDiscardDrafts}
+                disabled={publishingDraft}
+                className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Hủy bản nháp</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}

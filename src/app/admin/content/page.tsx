@@ -11,18 +11,20 @@ export default async function AdminContentPage() {
     redirect("/admin/login");
   }
 
-  const [services, banners, setting, aiKnowledge, posts, departmentContacts, portals] = await Promise.all([
-    prisma.service.findMany({ orderBy: { orderNumber: "asc" } }),
-    prisma.banner.findMany({ orderBy: { orderNumber: "asc" } }),
-    prisma.setting.findUnique({ where: { key: "company_info" } }),
-    prisma.aiKnowledge.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.post.findMany({
-      orderBy: { publishedAt: "desc" },
-      select: { id: true, titleVi: true, type: true, isPublished: true, aiAllowed: true },
-    }),
-    prisma.departmentContact.findMany({ orderBy: { orderNumber: "asc" } }),
-    prisma.portal.findMany({ orderBy: { orderNumber: "asc" } }),
-  ]);
+  const [servicesRaw, bannersRaw, setting, aiKnowledge, posts, departmentContactsRaw, portalsRaw, drafts] =
+    await Promise.all([
+      prisma.service.findMany({ orderBy: { orderNumber: "asc" } }),
+      prisma.banner.findMany({ orderBy: { orderNumber: "asc" } }),
+      prisma.setting.findUnique({ where: { key: "company_info" } }),
+      prisma.aiKnowledge.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.post.findMany({
+        orderBy: { publishedAt: "desc" },
+        select: { id: true, titleVi: true, type: true, isPublished: true, aiAllowed: true },
+      }),
+      prisma.departmentContact.findMany({ orderBy: { orderNumber: "asc" } }),
+      prisma.portal.findMany({ orderBy: { orderNumber: "asc" } }),
+      prisma.contentDraft.findMany(),
+    ]);
 
   let companyInfo = {
     companyNameVi: "Công ty Cổ phần Vận tải và Thương mại Quốc tế (ITC Corp)",
@@ -47,6 +49,32 @@ export default async function AdminContentPage() {
     }
   }
 
+  let services = servicesRaw;
+  let banners = bannersRaw;
+  let departmentContacts = departmentContactsRaw;
+  let portals = portalsRaw;
+  const draftSections: string[] = [];
+
+  for (const d of drafts) {
+    draftSections.push(d.section);
+    try {
+      const parsed = JSON.parse(d.payload);
+      if (d.section === "company_info" && parsed) {
+        companyInfo = { ...companyInfo, ...parsed };
+      } else if (d.section === "banners" && Array.isArray(parsed)) {
+        banners = parsed;
+      } else if (d.section === "services" && Array.isArray(parsed)) {
+        services = parsed;
+      } else if (d.section === "contacts" && Array.isArray(parsed)) {
+        departmentContacts = parsed;
+      } else if (d.section === "portals" && Array.isArray(parsed)) {
+        portals = parsed;
+      }
+    } catch {
+      // ignore invalid draft JSON
+    }
+  }
+
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       <ContentManager
@@ -57,6 +85,7 @@ export default async function AdminContentPage() {
         initialAiKnowledge={aiKnowledge}
         initialPosts={posts}
         initialPortals={portals}
+        initialDraftSections={draftSections}
       />
     </main>
   );

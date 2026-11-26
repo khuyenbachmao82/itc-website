@@ -158,3 +158,11 @@ model VesselSchedule {
   updatedAt   DateTime  @updatedAt
 }
 
+model ContentDraft {
+  id        String   @id @default(uuid())
+  section   String   @unique // "company_info" | "banners" | "services" | "contacts" | "portals"
+  payload   String   // JSON snapshot dữ liệu đang chờ duyệt
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+

@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import AiChatWidget from "@/components/shared/AiChatWidget";
+import PreviewBanner from "@/components/shared/PreviewBanner";
+import { isPreviewActive } from "@/lib/draftLoader";
 import {
   Calendar,
   FileText,
@@ -49,6 +51,7 @@ export async function generateMetadata({
 
 export default async function PostDetailPage({ params }: PostPageProps) {
   const { slug } = await params;
+  const isPreview = await isPreviewActive();
 
   const [post, relatedPosts, setting, departmentContacts] = await Promise.all([
     prisma.post.findUnique({ where: { slug } }),
@@ -61,7 +64,7 @@ export default async function PostDetailPage({ params }: PostPageProps) {
     prisma.departmentContact.findMany({ orderBy: { orderNumber: "asc" } }),
   ]);
 
-  if (!post || !post.isPublished) {
+  if (!post || (!post.isPublished && !isPreview)) {
     notFound();
   }
 
@@ -76,6 +79,7 @@ export default async function PostDetailPage({ params }: PostPageProps) {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {isPreview && <PreviewBanner />}
       <Header
         lang="vi"
         setLang={() => {}}
