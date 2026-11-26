@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("ADMIN") // ADMIN, EDITOR
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Media {
+  id           String   @id @default(uuid())
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  altVi        String?
+  altEn        String?
+  category     String   @default("GENERAL") // BANNER, PORT, SERVICE, NEWS, GENERAL
+  createdAt    DateTime @default(now())
+}
+
+model Banner {
+  id          String   @id @default(uuid())
+  titleVi     String
+  titleEn     String
+  subTitleVi  String?
+  subTitleEn  String?
+  imageUrl    String
+  linkUrl     String?
+  orderNumber Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Service {
+  id           String   @id @default(uuid())
+  slug         String   @unique
+  titleVi      String
+  titleEn      String
+  excerptVi    String
+  excerptEn    String
+  contentVi    String
+  contentEn    String
+  icon         String   @default("Ship") // Lucide icon name: Anchor, Ship, Warehouse, Truck, Layers
+  thumbnailUrl String?
+  orderNumber  Int      @default(0)
+  isFeatured   Boolean  @default(true)
+  aiAllowed    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Post {
+  id               String   @id @default(uuid())
+  slug             String   @unique
+  type             String   @default("NEWS") // NEWS, ANNOUNCEMENT, CAREER
+  titleVi          String
+  titleEn          String
+  summaryVi        String
+  summaryEn        String
+  contentVi        String
+  contentEn        String
+  thumbnailUrl     String?
+  pdfAttachmentUrl String?
+  isPublished      Boolean  @default(true)
+  aiAllowed        Boolean  @default(true)
+  publishedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model DepartmentContact {
+  id           String   @id @default(uuid())
+  company      String   @default("SP_ITC") // SP_ITC, ITC_CORP
+  departmentVi String
+  departmentEn String
+  phone        String
+  email        String
+  location     String?
+  orderNumber  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Feedback {
+  id          String   @id @default(uuid())
+  fullName    String
+  companyName String?
+  email       String
+  phone       String
+  subject     String
+  message     String
+  status      String    @default("NEW") // NEW, IN_PROGRESS, RESOLVED
+  adminReply  String?
+  repliedBy   String?
+  repliedAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AiKnowledge {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  category  String   @default("POLICY") // POLICY, FAQ, OPERATION, TARIFF_GUIDE
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Portal {
+  id            String   @id @default(uuid())
+  nameVi        String
+  nameEn        String
+  descriptionVi String?
+  descriptionEn String?
+  url           String
+  icon          String   @default("ExternalLink")
+  category      String   @default("EPORT") // EPORT, SMARTHUB, CUSTOMS, INVOICE, PAYMENT, OTHER
+  orderNumber   Int      @default(0)
+  isActive      Boolean  @default(true)
+  isFeatured    Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model VesselSchedule {
+  id          String    @id @default(uuid())
+  vesselName  String
+  voyageIn    String
+  voyageOut   String
+  carrier     String
+  berth       String    @default("Cầu bến B1")
+  eta         DateTime
+  etd         DateTime
+  closingTime DateTime?
+  status      String    @default("ARRIVING") // SCHEDULED, ARRIVING, BERTHED, DEPARTED
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+

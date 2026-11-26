@@ -1,0 +1,22 @@
+services:
+  frontend:
+    build: .
+    container_name: itc-website-frontend
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "3008:6789"
+    volumes:
+      - ./.next:/app/.next
+      - ./public:/app/public
+      - ./prisma:/app/prisma
+      - ./next.config.ts:/app/next.config.ts
+    networks:
+      ts-network:
+        aliases:
+          - frontend
+
+networks:
+  ts-network:
+    external: true
