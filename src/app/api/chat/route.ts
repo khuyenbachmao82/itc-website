@@ -1,9 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`chat:${ip}`, 20, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error: "Quý khách gửi tin nhắn quá nhanh. Vui lòng đợi vài giây rồi thử lại.",
+        },
+        { status: 429 }
+      );
+    }
+
     const { message, lang = "vi", history = [] } = await req.json();
 
     if (!message || !String(message).trim()) {

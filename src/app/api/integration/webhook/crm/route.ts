@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("x-webhook-secret");
-    const configuredSecret = process.env.WEBHOOK_SECRET || "sp-itc-crm-webhook-secret-2026";
+    const configuredSecret = process.env.WEBHOOK_SECRET;
 
-    if (authHeader && authHeader !== configuredSecret) {
+    if (!configuredSecret || !authHeader || authHeader !== configuredSecret) {
       return NextResponse.json({ error: "Invalid webhook signature" }, { status: 403 });
     }
 

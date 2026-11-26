@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 
@@ -130,6 +131,9 @@ export async function POST(req: NextRequest) {
         where: targetSection ? { section: targetSection } : {},
       });
     });
+
+    revalidateTag("site-data", "max");
+    revalidatePath("/");
 
     const response = NextResponse.json({
       success: true,

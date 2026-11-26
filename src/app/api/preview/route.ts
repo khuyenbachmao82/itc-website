@@ -19,9 +19,14 @@ export async function POST(req: NextRequest) {
     });
 
     if (enabled) {
+      const isHttps =
+        req.headers.get("x-forwarded-proto") === "https" ||
+        req.nextUrl.protocol === "https:";
+
       response.cookies.set(PREVIEW_COOKIE_NAME, "1", {
         httpOnly: true,
         sameSite: "lax",
+        secure: isHttps,
         path: "/",
         maxAge: 60 * 60 * 4, // 4 hours
       });
